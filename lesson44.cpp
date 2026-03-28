@@ -6,12 +6,18 @@
 using namespace std;
 
 
+class logger {
+public:
+	static void log(const string& msg) {
+		cout << "LOG: " << msg << endl;
+	}
+};
 
 class Task {
 
 	int id;
 	string name;
-	string satus;
+	string status;
 	string priority;
 
 	int generateId() {
@@ -21,10 +27,10 @@ class Task {
 		return diap(generator);
 	}
 public:
-	Task(const string& name, const string& status = "Default", const string& priority = "Normal") {
+	Task(const string& name, const string& status = "New", const string& priority = "Normal") {
 		this->id = generateId();
 		this->name = name;
-		this->satus = status;
+		this->status = status;
 		this->priority = priority;
 	}
 
@@ -37,19 +43,17 @@ public:
 		return name;
 	}
 	string getStatus() const {
-		return satus;
+		return status;
 	}
 	string getPriority() const {
 		return priority;
 	}
 
-
-
 	void SetName(const string& name) {
 		this->name = name;
 	}
 	void SetStatus(const string& status) {
-		this->satus = status;
+		this->status = status;
 	}
 	void SetPriority(const string& priority) {
 		this->priority = priority;
@@ -65,16 +69,20 @@ public:
 	
 	void AddTask(const Task& task) {
 		tasks.push_back(task);
+		logger::log("Task added: " + task.getName());
 	}
 
-	void DeleteTask(const string& task) {
+	Task DeleteTask(const string& task) {
 		for (auto iterator = tasks.begin(); iterator != tasks.end(); iterator++)
 		{
 			if (iterator->getName() == task) {
+				Task removed = *iterator;
 				tasks.erase(iterator);
-				break;
+				logger::log("Task removed: " + removed.getName());
+				return removed;
 			}
 		}
+
 
 
 	}
@@ -83,6 +91,24 @@ public:
 		cout << "Tasks: " << endl;
 		for (int i = 0; i < tasks.size(); i++) {
 			cout << tasks[i].getId() << " " << tasks[i].getName() << " " << tasks[i].getStatus() << " " << tasks[i].getPriority() << endl;
+		}
+	}
+
+	void FilterByStatus(const string& status) {
+		cout << "Tasks with status " << status << ": " << endl;
+		for (const auto& task : tasks) {
+			if (task.getStatus() == status) {
+				cout << task.getId() << " " << task.getName() << " " << task.getStatus() << " " << task.getPriority() << endl;
+			}
+		}
+	}
+
+	void FilterByPriority(const string& priority) {
+		cout << "Tasks with priority " << priority << ": " << endl;
+		for (const auto& task : tasks) {
+			if (task.getPriority() == priority) {
+				cout << task.getId() << " " << task.getName() << " " << task.getStatus() << " " << task.getPriority() << endl;
+			}
 		}
 	}
 
@@ -103,13 +129,8 @@ private:
 	Task task;
 
 public:
-	AddTaskCom(TaskManager* obj, Task& task)
-	{
-	
-		manager = obj;
-		this->task = task;
-	
-	}
+	AddTaskCom(TaskManager* obj, const Task& t)	: manager(obj), task(t) {}
+
 	
 	void Execute()override {
 		manager->AddTask(task);
@@ -127,20 +148,17 @@ public:
 class RemoveTaskCom : public Command {
 	TaskManager* manager;
 	string task;
+	Task removedTask;
 public:
-	RemoveTaskCom(TaskManager* m, string& t)
-	{
-		manager = m;
-		task = t;
-	}
+	RemoveTaskCom(TaskManager* m, const string& name) : manager(m), task(name), removedTask("temp") {}
 	void Execute() override {
-		manager->DeleteTask(task);
+		removedTask = manager->DeleteTask(task);
 	}
 	void Undo() override {
-		manager->AddTask(task);
+		manager->AddTask(removedTask);
 	}
 	void Redo() override {
-		manager->DeleteTask(task);
+		removedTask = manager->DeleteTask(task);
 	}
 
 };
@@ -150,12 +168,8 @@ class UpdateTaskCom : public Command {
 	string oldTask;
 	string newTask;
 public:
-	UpdateTaskCom(TaskManager* m, string& oldT, string& newT)
-	{
-		manager = m;
-		oldTask = oldT;
-		newTask = newT;
-	}
+	UpdateTaskCom(TaskManager* m, string& oldT, string& newT) : manager(m), oldTask(oldT), newTask(newT) {}
+
 	void Execute() override {
 		manager->DeleteTask(oldTask);
 		manager->AddTask(newTask);
@@ -204,11 +218,14 @@ int main()
 {
 	TaskManager space;
 	ComManager comManager;
-	comManager.ExecuteCommand(make_shared<AddTaskCom>(&space, "Task1"));
-	comManager.ExecuteCommand(make_shared<AddTaskCom>(&space, "Task2"));
-	comManager.ExecuteCommand(make_shared<AddTaskCom>(&space, "Task3"));
+	comManager.ExecuteCommand(make_shared<AddTaskCom>(&space, Task("Task1",	"New", "High")));
+	comManager.ExecuteCommand(make_shared<AddTaskCom>(&space, Task("Task2", "Done", "Low")));
+	comManager.ExecuteCommand(make_shared<AddTaskCom>(&space, Task("Task3", "InProgress", "Medium")));
 
 	space.ShowTasks();
+
+	space.FilterByPriority("High");
+	space.FilterByStatus("Done");
 
 	comManager.Undo();
 
